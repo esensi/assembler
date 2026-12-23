@@ -33,11 +33,11 @@ class BuildWatchCommand extends Command
     /**
      * Execute the console command.
      *
-     * @return mixed
+     * @return int
      */
     public function handle()
     {
-        $this->call('build', ['task' => 'watch']);
+        return $this->call('build', ['task' => 'watch', '--production' => $this->option('production')]);
     }
 
     /**

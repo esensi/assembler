@@ -32,11 +32,11 @@ class BuildStylesCommand extends Command
     /**
      * Execute the console command.
      *
-     * @return mixed
+     * @return int
      */
     public function handle()
     {
-        $this->call('build', ['task' => 'styles']);
+        return $this->call('build', ['task' => 'styles', '--production' => $this->option('production')]);
     }
 
     /**

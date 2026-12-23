@@ -32,11 +32,11 @@ class BuildFontsCommand extends Command
     /**
      * Execute the console command.
      *
-     * @return mixed
+     * @return int
      */
     public function handle()
     {
-        $this->call('build', ['task' => 'fonts']);
+        return $this->call('build', ['task' => 'fonts', '--production' => $this->option('production')]);
     }
 
     /**

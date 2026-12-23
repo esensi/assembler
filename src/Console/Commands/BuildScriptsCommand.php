@@ -32,11 +32,11 @@ class BuildScriptsCommand extends Command
     /**
      * Execute the console command.
      *
-     * @return mixed
+     * @return int
      */
     public function handle()
     {
-        $this->call('build', ['task' => 'scripts']);
+        return $this->call('build', ['task' => 'scripts', '--production' => $this->option('production')]);
     }
 
     /**

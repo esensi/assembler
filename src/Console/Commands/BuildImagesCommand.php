@@ -32,11 +32,11 @@ class BuildImagesCommand extends Command
     /**
      * Execute the console command.
      *
-     * @return mixed
+     * @return int
      */
     public function handle()
     {
-        $this->call('build', ['task' => 'images']);
+        return $this->call('build', ['task' => 'images', '--production' => $this->option('production')]);
     }
 
     /**

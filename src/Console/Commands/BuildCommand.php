@@ -5,10 +5,9 @@ namespace Esensi\Assembler\Console\Commands;
 use App\Console\Commands\Command;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\Config;
-use RuntimeException;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputOption;
-use Symfony\Component\Process\Exception\ProcessTimedOutException;
+use Symfony\Component\Process\Exception\ProcessSignaledException;
 use Symfony\Component\Process\Process;
 
 /**
@@ -40,22 +39,26 @@ class BuildCommand extends Command
      * Execute the console command.
      *
      * @see http://symfony.com/blog/new-in-symfony-2-2-process-component-enhancements
-     * @return mixed
+     * @return int
      */
     public function handle()
     {
         // Construct the Gulp JS command
-        $gulp_path = Config::get('esensi/build::build.binary');
+        $gulp_path = Config::get('esensi/assembler::assembler.binary');
 
         if(!$gulp_path )
             $gulp_path = 'npx gulp';
 
-        $gulp_command = $gulp_path . ' build';
+        // Quote file paths but leave command strings like "npx gulp" intact
+        if(is_file($gulp_path))
+            $gulp_path = escapeshellarg($gulp_path);
+
+        $gulp_task = 'build';
 
         $task = $this->argument('task');
         if($task != null)
         {
-            $gulp_command .= ':' . $task;
+            $gulp_task .= ':' . $task;
 
             // Show subtask process
             switch($task)
@@ -90,8 +93,10 @@ class BuildCommand extends Command
             }
         }
 
+        $gulp_command = $gulp_path . ' ' . escapeshellarg($gulp_task);
+
         // Compare environment to configured environments for production
-        $is_production = in_array(App::environment(), Config::get('esensi/build::build.environments', ['production']));
+        $is_production = in_array(App::environment(), Config::get('esensi/assembler::assembler.environments', ['production']));
 
         // Run in production mode
         if($is_production || $this->option('production') === true)
@@ -99,19 +104,29 @@ class BuildCommand extends Command
 
         // Run gulp process
         $process = new Process(['bash', '-c', $gulp_command]);
-        $process->start();
 
-        // Keep the processes running without timeout
-        do {
-            // Show incremental output
-            echo $process->getIncrementalOutput();
+        // Keep the process running without timeout
+        $process->setTimeout(null);
 
-            // Show incremental error output with highlighting
-            $output = $process->getIncrementalErrorOutput();
-            if(!empty($output))
-                $this->error(rtrim($output, "\n"));
+        // Output is streamed below so don't keep a copy of it
+        $process->disableOutput();
 
-        } while ($process->isRunning());
+        try {
+            $process->run(function($type, $output)
+            {
+                // Show incremental error output with highlighting
+                if($type === Process::ERR)
+                {
+                    $this->error(rtrim($output, "\n"));
+                    return;
+                }
+
+                // Show incremental output
+                echo $output;
+            });
+        } catch (ProcessSignaledException $e) {
+            // Reported below through the exit code
+        }
 
         if($process->isSuccessful()) {
             $this->info('Builder has finished running "' . $gulp_command . '".');
@@ -120,6 +135,8 @@ class BuildCommand extends Command
         else {
             $this->error('Builder encountered an error while running "' . $gulp_command . '".');
         }
+
+        return $process->getExitCode();
     }
 
     /**
