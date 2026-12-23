@@ -32,11 +32,11 @@ class BuildLintCommand extends Command
     /**
      * Execute the console command.
      *
-     * @return mixed
+     * @return int
      */
     public function handle()
     {
-        $this->call('build', ['task' => 'lint']);
+        return $this->call('build', ['task' => 'lint']);
     }
 
     /**
